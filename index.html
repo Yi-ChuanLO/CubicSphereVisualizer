@@ -12,7 +12,7 @@
             position: absolute; top: 20px; left: 20px; z-index: 10;
             background: rgba(30, 41, 59, 0.85); backdrop-filter: blur(8px);
             border: 1px solid rgba(255, 255, 255, 0.1);
-            max-width: 380px;
+            max-width: 420px;
             max-height: 90vh;
             overflow-y: auto;
         }
@@ -32,7 +32,7 @@
 
     <div id="ui-panel" class="p-5 rounded-xl shadow-2xl">
         <h1 class="text-xl font-bold mb-1 text-white">立方球網格系統</h1>
-        <p class="text-xs text-slate-400 mb-5">NWP 全球大氣模型網格比較</p>
+        <p class="text-xs text-slate-400 mb-5">NWP 全球大氣模型網格比較 (完整版)</p>
 
         <div class="space-y-4">
             <!-- 解析度控制 -->
@@ -52,37 +52,25 @@
                     <!-- 1. Equidistant -->
                     <label class="flex items-start space-x-2 cursor-pointer group">
                         <input type="radio" name="projection" value="equidistant" class="form-radio mt-1 text-blue-500 h-4 w-4 bg-slate-700 border-slate-600">
-                        <div>
-                            <span class="text-sm font-medium text-slate-200 group-hover:text-blue-400 transition-colors">1. 心射等距投影 (Gnomonic / Equidistant)</span>
-                            <p class="text-[10px] text-slate-500 mt-0.5">最基礎的幾何投影，但在角落會造成嚴重的網格擠壓，導致 CFL 時間步長受限。</p>
-                        </div>
+                        <div><span class="text-sm font-medium text-slate-200 group-hover:text-blue-400 transition-colors">1. 心射等距投影 (Equidistant)</span></div>
                     </label>
 
                     <!-- 2. Equiangular -->
                     <label class="flex items-start space-x-2 cursor-pointer group">
                         <input type="radio" name="projection" value="equiangular" checked class="form-radio mt-1 text-blue-500 h-4 w-4 bg-slate-700 border-slate-600">
-                        <div>
-                            <span class="text-sm font-medium text-slate-200 group-hover:text-blue-400 transition-colors">2. 等角映射 (Equiangular)</span>
-                            <p class="text-[10px] text-slate-500 mt-0.5">FV3 氣象模型標準。透過 tan(θ) 使網格較均勻，極大化數值穩定性。</p>
-                        </div>
+                        <div><span class="text-sm font-medium text-slate-200 group-hover:text-blue-400 transition-colors">2. 等角映射 (Equiangular)</span></div>
                     </label>
 
                     <!-- 3. Arcsine Equal-Area -->
                     <label class="flex items-start space-x-2 cursor-pointer group">
                         <input type="radio" name="projection" value="sine-equal-area" class="form-radio mt-1 text-pink-500 h-4 w-4 bg-slate-700 border-slate-600">
-                        <div>
-                            <span class="text-sm font-medium text-pink-400 group-hover:text-pink-300 transition-colors">3. 反正弦等面積 (Arcsine Equal-Area)</span>
-                            <p class="text-[10px] text-slate-500 mt-0.5">將表面網格向外推擠抵銷投影收縮，使總體網格物理面積趨於一致，適合質量守恆計算。</p>
-                        </div>
+                        <div><span class="text-sm font-medium text-pink-400 group-hover:text-pink-300 transition-colors">3. 反正弦等面積 (Arcsine Equal-Area)</span></div>
                     </label>
 
                     <!-- 4. Elliptical -->
                     <label class="flex items-start space-x-2 cursor-pointer group">
                         <input type="radio" name="projection" value="elliptical" class="form-radio mt-1 text-cyan-500 h-4 w-4 bg-slate-700 border-slate-600">
-                        <div>
-                            <span class="text-sm font-medium text-cyan-400 group-hover:text-cyan-300 transition-colors">4. 橢圓過渡映射 (Elliptical / Nowell)</span>
-                            <p class="text-[10px] text-slate-500 mt-0.5">純代數幾何轉換，免除昂貴三角函數。計算極快且能平滑過渡角落網格。</p>
-                        </div>
+                        <div><span class="text-sm font-medium text-cyan-400 group-hover:text-cyan-300 transition-colors">4. 3D 橢圓過渡映射 (Nowell / Elliptical)</span></div>
                     </label>
 
                     <!-- 5. Blended -->
@@ -90,15 +78,9 @@
                         <input type="radio" name="projection" value="blended" class="form-radio mt-1 text-orange-400 h-4 w-4 bg-slate-700 border-slate-600">
                         <div class="w-full">
                             <span class="text-sm font-medium text-orange-400 group-hover:text-orange-300 transition-colors">5. 混合調優網格 (Blended Grid)</span>
-                            <p class="text-[10px] text-slate-500 mt-0.5">線性組合等角與等距，氣象學家尋找最佳 CFL 穩定性的實戰調校法。</p>
-                            
                             <div id="blend-control" class="mt-2 hidden bg-slate-800 p-2 rounded border border-slate-600">
-                                <div class="flex justify-between mb-1">
-                                    <label class="text-xs font-medium text-slate-300">混合係數 Alpha (α)</label>
-                                    <span id="blend-value" class="text-xs font-mono text-orange-400">0.7</span>
-                                </div>
+                                <div class="flex justify-between mb-1"><label class="text-xs font-medium text-slate-300">混合係數 Alpha (α)</label><span id="blend-value" class="text-xs font-mono text-orange-400">0.7</span></div>
                                 <input type="range" id="blend-factor" min="0.0" max="1.0" step="0.05" value="0.7">
-                                <p class="text-[9px] text-slate-400 mt-1">α=1 (純等角), α=0 (純等距)。試著觀察角落網格的變化。</p>
                             </div>
                         </div>
                     </label>
@@ -108,30 +90,10 @@
                         <input type="radio" name="projection" value="stretched" class="form-radio mt-1 text-yellow-400 h-4 w-4 bg-slate-700 border-slate-600">
                         <div class="w-full">
                             <span class="text-sm font-medium text-yellow-400 group-hover:text-yellow-300 transition-colors">6. 局部加密 (Stretched / Schmidt)</span>
-                            <p class="text-[10px] text-slate-500 mt-0.5">透過旋轉矩陣與拉伸變換，將全域算力集中於單一目標區域。</p>
-                            
                             <div id="stretch-control" class="mt-2 hidden bg-slate-800 p-3 rounded border border-slate-600 space-y-3">
-                                <div>
-                                    <div class="flex justify-between mb-1">
-                                        <label class="text-xs text-slate-300">拉伸集中係數</label>
-                                        <span id="stretch-value" class="text-xs font-mono text-yellow-400">2.5</span>
-                                    </div>
-                                    <input type="range" id="stretch-factor" min="1.0" max="6.0" step="0.1" value="2.5">
-                                </div>
-                                <div>
-                                    <div class="flex justify-between mb-1">
-                                        <label class="text-xs text-slate-300">目標緯度 (Lat)</label>
-                                        <span id="lat-value" class="text-xs font-mono text-yellow-400">23.5°</span>
-                                    </div>
-                                    <input type="range" id="target-lat" min="-90" max="90" step="0.5" value="23.5">
-                                </div>
-                                <div>
-                                    <div class="flex justify-between mb-1">
-                                        <label class="text-xs text-slate-300">目標經度 (Lon)</label>
-                                        <span id="lon-value" class="text-xs font-mono text-yellow-400">121.0°</span>
-                                    </div>
-                                    <input type="range" id="target-lon" min="-180" max="180" step="0.5" value="121.0">
-                                </div>
+                                <div><div class="flex justify-between mb-1"><label class="text-xs text-slate-300">拉伸集中係數</label><span id="stretch-value" class="text-xs font-mono text-yellow-400">2.5</span></div><input type="range" id="stretch-factor" min="1.0" max="6.0" step="0.1" value="2.5"></div>
+                                <div><div class="flex justify-between mb-1"><label class="text-xs text-slate-300">目標緯度</label><span id="lat-value" class="text-xs font-mono text-yellow-400">23.5°</span></div><input type="range" id="target-lat" min="-90" max="90" step="0.5" value="23.5"></div>
+                                <div><div class="flex justify-between mb-1"><label class="text-xs text-slate-300">目標經度</label><span id="lon-value" class="text-xs font-mono text-yellow-400">121.0°</span></div><input type="range" id="target-lon" min="-180" max="180" step="0.5" value="121.0"></div>
                             </div>
                         </div>
                     </label>
@@ -139,9 +101,27 @@
                     <!-- 7. Conformal -->
                     <label class="flex items-start space-x-2 cursor-pointer group">
                         <input type="radio" name="projection" value="conformal" class="form-radio mt-1 text-emerald-400 h-4 w-4 bg-slate-700 border-slate-600">
+                        <div><span class="text-sm font-medium text-emerald-400 group-hover:text-emerald-300 transition-colors">7. 保角映射 (Laplace Conformal)</span></div>
+                    </label>
+
+                    <!-- 8. Polynomial -->
+                    <label class="flex items-start space-x-2 cursor-pointer group">
+                        <input type="radio" name="projection" value="polynomial" class="form-radio mt-1 text-purple-400 h-4 w-4 bg-slate-700 border-slate-600">
+                        <div class="w-full">
+                            <span class="text-sm font-medium text-purple-400 group-hover:text-purple-300 transition-colors">8. 三次多項式映射 (Cubic Polynomial)</span>
+                            <div id="poly-control" class="mt-2 hidden bg-slate-800 p-2 rounded border border-slate-600">
+                                <div class="flex justify-between mb-1"><label class="text-xs font-medium text-slate-300">多項式係數 Beta (β)</label><span id="poly-value" class="text-xs font-mono text-purple-400">0.25</span></div>
+                                <input type="range" id="poly-factor" min="0.0" max="0.5" step="0.01" value="0.25">
+                            </div>
+                        </div>
+                    </label>
+
+                    <!-- 9. Spring Relaxation -->
+                    <label class="flex items-start space-x-2 cursor-pointer group">
+                        <input type="radio" name="projection" value="spring" class="form-radio mt-1 text-red-400 h-4 w-4 bg-slate-700 border-slate-600">
                         <div>
-                            <span class="text-sm font-medium text-emerald-400 group-hover:text-emerald-300 transition-colors">7. 保角映射 (Conformal / Laplace)</span>
-                            <p class="text-[10px] text-slate-500 mt-0.5">求解拉普拉斯方程，確保內部網格線完美正交 (90度)，消除 GPU 散度計算複雜度。</p>
+                            <span class="text-sm font-medium text-red-400 group-hover:text-red-300 transition-colors">9. 彈簧力學鬆弛 (Spring Relaxation)</span>
+                            <p class="text-[10px] text-slate-500 mt-0.5 font-bold text-red-300">已實裝「邊界點滑動鬆弛」，完美解除角落應力！</p>
                         </div>
                     </label>
 
@@ -204,10 +184,7 @@
         let cubedSphereGroup = new THREE.Group();
         scene.add(cubedSphereGroup);
 
-        /**
-         * 將 2D 網格座標 (u,v) 映射到 3D 球面上
-         */
-        function mapCubeToSphere(faceIdx, u, v, method, stretchFactor = 1.0, targetLat = 0, targetLon = 0, blendFactor = 0.7) {
+        function mapCubeToSphere(faceIdx, u, v, method, stretchFactor = 1.0, targetLat = 0, targetLon = 0, blendFactor = 0.7, polyBeta = 0.25) {
             let x0, y0, z0;
 
             if (method === 'equiangular' || method === 'stretched') {
@@ -217,12 +194,14 @@
                 u = Math.asin(u) / (Math.PI / 2);
                 v = Math.asin(v) / (Math.PI / 2);
             } else if (method === 'blended') {
-                // 混合調優網格：線性組合 Equiangular 與 Equidistant
                 const a = blendFactor;
                 u = a * Math.tan(u * Math.PI / 4) + (1 - a) * u;
                 v = a * Math.tan(v * Math.PI / 4) + (1 - a) * v;
+            } else if (method === 'polynomial') {
+                const b = polyBeta;
+                u = u * (1 - b + b * u * u);
+                v = v * (1 - b + b * v * v);
             }
-            // 移除原本在這裡錯誤的 2D elliptical 邏輯，method === 'equidistant' 與 'elliptical' 時，u, v 維持線性
 
             switch (faceIdx) {
                 case 0: x0 =  1; y0 =  v; z0 = -u; break;
@@ -236,20 +215,14 @@
             let x, y, z;
 
             if (method === 'elliptical') {
-                // 修正：正確的 3D 橢圓代數映射 (Nowell Mapping)
-                // 將 3D 正方體表面的點，直接透過純代數映射到完美球面上，保證邊界 100% 縫合
                 x = x0 * Math.sqrt(1 - (y0 * y0) / 2 - (z0 * z0) / 2 + (y0 * y0 * z0 * z0) / 3);
                 y = y0 * Math.sqrt(1 - (z0 * z0) / 2 - (x0 * x0) / 2 + (z0 * z0 * x0 * x0) / 3);
                 z = z0 * Math.sqrt(1 - (x0 * x0) / 2 - (y0 * y0) / 2 + (x0 * x0 * y0 * y0) / 3);
             } else {
-                // 其他投影的標準幾何歸一化 (Normalization)
                 const r = Math.sqrt(x0 * x0 + y0 * y0 + z0 * z0);
-                x = x0 / r;
-                y = y0 / r;
-                z = z0 / r;
+                x = x0 / r; y = y0 / r; z = z0 / r;
             }
 
-            // Stretched 變換邏輯
             if (method === 'stretched') {
                 const c = stretchFactor;
                 const c2 = c * c;
@@ -277,7 +250,7 @@
         }
 
         // 重建整個幾何體
-        function generateCubedSphere(N, method, stretchFactor, targetLat, targetLon, blendFactor, showFaces, showGrid) {
+        function generateCubedSphere(N, method, stretchFactor, targetLat, targetLon, blendFactor, polyBeta, showFaces, showGrid) {
             while(cubedSphereGroup.children.length > 0) { 
                 const child = cubedSphereGroup.children[0];
                 if(child.geometry) child.geometry.dispose();
@@ -295,36 +268,91 @@
                     for (let j = 0; j <= N; j++) {
                         const u = 2 * (i / N) - 1;
                         const v = 2 * (j / N) - 1;
-                        const baseMethod = method === 'conformal' ? 'equiangular' : method;
-                        grid[i][j] = mapCubeToSphere(face, u, v, baseMethod, stretchFactor, targetLat, targetLon, blendFactor);
+                        
+                        // [修正 1] 無論 Conformal 還是 Spring，起始都使用標準等角映射
+                        const baseMethod = (method === 'conformal' || method === 'spring') ? 'equiangular' : method;
+                        grid[i][j] = mapCubeToSphere(face, u, v, baseMethod, stretchFactor, targetLat, targetLon, blendFactor, polyBeta);
                     }
                 }
 
-                // 保角鬆弛 (Laplace Relaxation)
-                if (method === 'conformal') {
-                    const iters = 150;
+                // 執行鬆弛迭代 (Relaxation) 
+                if (method === 'conformal' || method === 'spring') {
+                    const iters = method === 'conformal' ? 150 : 300;
                     let tempGrid = [];
                     for (let i = 0; i <= N; i++) tempGrid[i] = [];
                     
+                    const idealLen = 1.35 / N; // 修正彈簧的物理平衡長度，保持適度張力
+                    const k = 0.05; 
+                    
+                    // [核心優化：預先計算四條邊界的大圓 (Great Circle) 法向量]
+                    // 利用角落點的叉積 (Cross Product)，我們可以得到邊界所在平面的垂直法向量。
+                    const n_i0 = grid[0][0].clone().cross(grid[0][N]).normalize();
+                    const n_iN = grid[N][0].clone().cross(grid[N][N]).normalize();
+                    const n_j0 = grid[0][0].clone().cross(grid[N][0]).normalize();
+                    const n_jN = grid[0][N].clone().cross(grid[N][N]).normalize();
+                    
                     for (let iter = 0; iter < iters; iter++) {
-                        for (let i = 1; i < N; i++) {
-                            for (let j = 1; j < N; j++) {
-                                let vX = grid[i-1][j].x + grid[i+1][j].x + grid[i][j-1].x + grid[i][j+1].x;
-                                let vY = grid[i-1][j].y + grid[i+1][j].y + grid[i][j-1].y + grid[i][j+1].y;
-                                let vZ = grid[i-1][j].z + grid[i+1][j].z + grid[i][j-1].z + grid[i][j+1].z;
-                                const len = Math.sqrt(vX*vX + vY*vY + vZ*vZ);
-                                tempGrid[i][j] = new THREE.Vector3(vX/len, vY/len, vZ/len);
+                        // 注意：現在迴圈從 0 跑到 N，也就是包含了邊界點！
+                        for (let i = 0; i <= N; i++) {
+                            for (let j = 0; j <= N; j++) {
+                                
+                                // 四個角落是正方體的拓樸奇異點 (Singularities)，物理上絕對不能移動
+                                if ((i === 0 && j === 0) || (i === 0 && j === N) || (i === N && j === 0) || (i === N && j === N)) {
+                                    tempGrid[i][j] = grid[i][j];
+                                    continue;
+                                }
+
+                                const p = grid[i][j];
+                                const neighbors = [];
+                                if (i > 0) neighbors.push(grid[i-1][j]);
+                                if (i < N) neighbors.push(grid[i+1][j]);
+                                if (j > 0) neighbors.push(grid[i][j-1]);
+                                if (j < N) neighbors.push(grid[i][j+1]);
+
+                                let F = new THREE.Vector3(0, 0, 0);
+
+                                if (method === 'conformal') {
+                                    let fX = 0, fY = 0, fZ = 0;
+                                    for (let n of neighbors) { fX += n.x; fY += n.y; fZ += n.z; }
+                                    // 期望移動向量 = 鄰居平均位置 - 當前位置
+                                    F = new THREE.Vector3(fX, fY, fZ).divideScalar(neighbors.length).sub(p);
+                                } else {
+                                    for (let n of neighbors) {
+                                        const dx = n.x - p.x, dy = n.y - p.y, dz = n.z - p.z;
+                                        const dist = Math.sqrt(dx*dx + dy*dy + dz*dz);
+                                        const force = (dist - idealLen) * k;
+                                        if (dist > 0) {
+                                            F.x += (dx / dist) * force;
+                                            F.y += (dy / dist) * force;
+                                            F.z += (dz / dist) * force;
+                                        }
+                                    }
+                                }
+
+                                // [核心優化：邊界點滑動約束]
+                                // 如果點在邊緣，我們把它受到的拉力 (F) 投影到該邊界的大圓平面上。
+                                // 將垂直於平面的受力分量扣除 (F - F·n * n)，使得點永遠只能在邊界圓弧上自由滑動！
+                                if (i === 0) { const dot = F.dot(n_i0); F.sub(n_i0.clone().multiplyScalar(dot)); }
+                                else if (i === N) { const dot = F.dot(n_iN); F.sub(n_iN.clone().multiplyScalar(dot)); }
+                                else if (j === 0) { const dot = F.dot(n_j0); F.sub(n_j0.clone().multiplyScalar(dot)); }
+                                else if (j === N) { const dot = F.dot(n_jN); F.sub(n_jN.clone().multiplyScalar(dot)); }
+                                
+                                const newX = p.x + F.x;
+                                const newY = p.y + F.y;
+                                const newZ = p.z + F.z;
+                                const len = Math.sqrt(newX*newX + newY*newY + newZ*newZ);
+                                tempGrid[i][j] = new THREE.Vector3(newX/len, newY/len, newZ/len);
                             }
                         }
-                        for (let i = 1; i < N; i++) {
-                            for (let j = 1; j < N; j++) {
+                        for (let i = 0; i <= N; i++) {
+                            for (let j = 0; j <= N; j++) {
                                 grid[i][j] = tempGrid[i][j];
                             }
                         }
                     }
                 }
 
-                // 生成面 (Faces)
+                // 生成面
                 if (showFaces) {
                     const surfaceGeometry = new THREE.BufferGeometry();
                     const vertices = [];
@@ -358,7 +386,7 @@
                     cubedSphereGroup.add(new THREE.Mesh(surfaceGeometry, material));
                 }
 
-                // 生成網格線 (Wireframe)
+                // 生成網格線
                 if (showGrid) {
                     const lineVertices = [];
                     for (let j = 0; j <= N; j++) {
@@ -387,7 +415,7 @@
             }
         }
 
-        // === 3. UI 狀態管理 ===
+        // === UI 狀態管理 ===
         const ui = {
             resolution: document.getElementById('resolution'), resValue: document.getElementById('res-value'),
             radios: document.getElementsByName('projection'),
@@ -397,6 +425,8 @@
             targetLon: document.getElementById('target-lon'), lonValue: document.getElementById('lon-value'),
             blendControl: document.getElementById('blend-control'),
             blendFactor: document.getElementById('blend-factor'), blendValue: document.getElementById('blend-value'),
+            polyControl: document.getElementById('poly-control'),
+            polyFactor: document.getElementById('poly-factor'), polyValue: document.getElementById('poly-value'),
             showFaces: document.getElementById('show-faces'), showGrid: document.getElementById('show-grid'), autoRotate: document.getElementById('auto-rotate')
         };
 
@@ -404,14 +434,15 @@
             let method = 'equiangular';
             ui.radios.forEach(r => { if(r.checked) method = r.value; });
             
-            // 顯示/隱藏特定面板
             ui.stretchControl.classList.toggle('hidden', method !== 'stretched');
             ui.blendControl.classList.toggle('hidden', method !== 'blended');
+            ui.polyControl.classList.toggle('hidden', method !== 'polynomial');
 
             return {
                 N: parseInt(ui.resolution.value), method: method,
                 stretchFactor: parseFloat(ui.stretchFactor.value), targetLat: parseFloat(ui.targetLat.value), targetLon: parseFloat(ui.targetLon.value),
                 blendFactor: parseFloat(ui.blendFactor.value),
+                polyBeta: parseFloat(ui.polyFactor.value),
                 showFaces: ui.showFaces.checked, showGrid: ui.showGrid.checked
             };
         }
@@ -423,12 +454,12 @@
             ui.latValue.innerText = s.targetLat.toFixed(1) + '°';
             ui.lonValue.innerText = s.targetLon.toFixed(1) + '°';
             ui.blendValue.innerText = s.blendFactor.toFixed(2);
+            ui.polyValue.innerText = s.polyBeta.toFixed(2);
             
-            generateCubedSphere(s.N, s.method, s.stretchFactor, s.targetLat, s.targetLon, s.blendFactor, s.showFaces, s.showGrid);
+            generateCubedSphere(s.N, s.method, s.stretchFactor, s.targetLat, s.targetLon, s.blendFactor, s.polyBeta, s.showFaces, s.showGrid);
         }
 
-        // 綁定所有互動事件
-        [ui.resolution, ui.stretchFactor, ui.targetLat, ui.targetLon, ui.blendFactor].forEach(el => el.addEventListener('input', updateScene));
+        [ui.resolution, ui.stretchFactor, ui.targetLat, ui.targetLon, ui.blendFactor, ui.polyFactor].forEach(el => el.addEventListener('input', updateScene));
         ui.radios.forEach(r => r.addEventListener('change', updateScene));
         [ui.showFaces, ui.showGrid].forEach(el => el.addEventListener('change', updateScene));
         ui.autoRotate.addEventListener('change', e => controls.autoRotate = e.target.checked);
