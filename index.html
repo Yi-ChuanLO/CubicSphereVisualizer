@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>立方球網格 (Cubed-Sphere Grid) 3D 模型</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #0f172a; color: #f8fafc; font-family: sans-serif; }
+        #canvas-container { width: 100vw; height: 100vh; position: absolute; top: 0; left: 0; z-index: 1; }
+        #ui-panel {
+            position: absolute; top: 20px; left: 20px; z-index: 10;
+            background: rgba(30, 41, 59, 0.85); backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            max-width: 380px;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        /* 自訂滾動條 */
+        #ui-panel::-webkit-scrollbar { width: 6px; }
+        #ui-panel::-webkit-scrollbar-thumb { background: #475569; border-radius: 3px; }
+        /* 自訂滑桿樣式 */
+        input[type=range] { -webkit-appearance: none; width: 100%; background: transparent; }
+        input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; height: 16px; width: 16px; border-radius: 50%; background: #3b82f6; cursor: pointer; margin-top: -6px; }
+        input[type=range]::-webkit-slider-runnable-track { width: 100%; height: 4px; cursor: pointer; background: #475569; border-radius: 2px; }
+        .face-legend { width: 12px; height: 12px; display: inline-block; border-radius: 2px; margin-right: 6px; }
+    </style>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+
+    <div id="ui-panel" class="p-5 rounded-xl shadow-2xl">
+        <h1 class="text-xl font-bold mb-1 text-white">立方球網格系統</h1>
+        <p class="text-xs text-slate-400 mb-5">NWP 全球大氣模型網格比較</p>
+
+        <div class="space-y-4">
+            <!-- 解析度控制 -->
+            <div>
+                <div class="flex justify-between mb-1">
+                    <label class="text-sm font-medium text-slate-300">網格解析度 (N × N)</label>
+                    <span id="res-value" class="text-sm font-mono text-blue-400">16</span>
+                </div>
+                <input type="range" id="resolution" min="4" max="64" step="2" value="16">
+            </div>
+
+            <!-- 投影方法 -->
+            <div>
+                <label class="text-sm font-medium text-slate-300 block mb-2 border-b border-slate-600 pb-1">數學投影映射方法</label>
+                <div class="space-y-3">
+                    
+                    <!-- 1. Equidistant -->
+                    <label class="flex items-start space-x-2 cursor-pointer group">
+                        <input type="radio" name="projection" value="equidistant" class="form-radio mt-1 text-blue-500 h-4 w-4 bg-slate-700 border-slate-600">
+                        <div>
+                            <span class="text-sm font-medium text-slate-200 group-hover:text-blue-400 transition-colors">1. 心射等距投影 (Gnomonic / Equidistant)</span>
+                            <p class="text-[10px] text-slate-500 mt-0.5">最基礎的幾何投影，但在角落會造成嚴重的網格擠壓，導致 CFL 時間步長受限。</p>
+                        </div>
+                    </label>
+
+                    <!-- 2. Equiangular -->
+                    <label class="flex items-start space-x-2 cursor-pointer group">
+                        <input type="radio" name="projection" value="equiangular" checked class="form-radio mt-1 text-blue-500 h-4 w-4 bg-slate-700 border-slate-600">
+                        <div>
+                            <span class="text-sm font-medium text-slate-200 group-hover:text-blue-400 transition-colors">2. 等角映射 (Equiangular)</span>
+                            <p class="text-[10px] text-slate-500 mt-0.5">FV3 氣象模型標準。透過 tan(θ) 使網格較均勻，極大化數值穩定性。</p>
+                        </div>
+                    </label>
+
+                    <!-- 3. Arcsine Equal-Area -->
+                    <label class="flex items-start space-x-2 cursor-pointer group">
+                        <input type="radio" name="projection" value="sine-equal-area" class="form-radio mt-1 text-pink-500 h-4 w-4 bg-slate-700 border-slate-600">
+                        <div>
+                            <span class="text-sm font-medium text-pink-400 group-hover:text-pink-300 transition-colors">3. 反正弦等面積 (Arcsine Equal-Area)</span>
+                            <p class="text-[10px] text-slate-500 mt-0.5">將表面網格向外推擠抵銷投影收縮，使總體網格物理面積趨於一致，適合質量守恆計算。</p>
+                        </div>
+                    </label>
+
+                    <!-- 4. Elliptical -->
+                    <label class="flex items-start space-x-2 cursor-pointer group">
+                        <input type="radio" name="projection" value="elliptical" class="form-radio mt-1 text-cyan-500 h-4 w-4 bg-slate-700 border-slate-600">
+                        <div>
+                            <span class="text-sm font-medium text-cyan-400 group-hover:text-cyan-300 transition-colors">4. 橢圓過渡映射 (Elliptical / Nowell)</span>
+                            <p class="text-[10px] text-slate-500 mt-0.5">純代數幾何轉換，免除昂貴三角函數。計算極快且能平滑過渡角落網格。</p>
+                        </div>
+                    </label>
+
+                    <!-- 5. Blended -->
+                    <label class="flex items-start space-x-2 cursor-pointer group">
+                        <input type="radio" name="projection" value="blended" class="form-radio mt-1 text-orange-400 h-4 w-4 bg-slate-700 border-slate-600">
+                        <div class="w-full">
+                            <span class="text-sm font-medium text-orange-400 group-hover:text-orange-300 transition-colors">5. 混合調優網格 (Blended Grid)</span>
+                            <p class="text-[10px] text-slate-500 mt-0.5">線性組合等角與等距，氣象學家尋找最佳 CFL 穩定性的實戰調校法。</p>
+                            
+                            <div id="blend-control" class="mt-2 hidden bg-slate-800 p-2 rounded border border-slate-600">
+                                <div class="flex justify-between mb-1">
+                                    <label class="text-xs font-medium text-slate-300">混合係數 Alpha (α)</label>
+                                    <span id="blend-value" class="text-xs font-mono text-orange-400">0.7</span>
+                                </div>
+                                <input type="range" id="blend-factor" min="0.0" max="1.0" step="0.05" value="0.7">
+                                <p class="text-[9px] text-slate-400 mt-1">α=1 (純等角), α=0 (純等距)。試著觀察角落網格的變化。</p>
+                            </div>
+                        </div>
+                    </label>
+
+                    <!-- 6. Stretched -->
+                    <label class="flex items-start space-x-2 cursor-pointer group">
+                        <input type="radio" name="projection" value="stretched" class="form-radio mt-1 text-yellow-400 h-4 w-4 bg-slate-700 border-slate-600">
+                        <div class="w-full">
+                            <span class="text-sm font-medium text-yellow-400 group-hover:text-yellow-300 transition-colors">6. 局部加密 (Stretched / Schmidt)</span>
+                            <p class="text-[10px] text-slate-500 mt-0.5">透過旋轉矩陣與拉伸變換，將全域算力集中於單一目標區域。</p>
+                            
+                            <div id="stretch-control" class="mt-2 hidden bg-slate-800 p-3 rounded border border-slate-600 space-y-3">
+                                <div>
+                                    <div class="flex justify-between mb-1">
+                                        <label class="text-xs text-slate-300">拉伸集中係數</label>
+                                        <span id="stretch-value" class="text-xs font-mono text-yellow-400">2.5</span>
+                                    </div>
+                                    <input type="range" id="stretch-factor" min="1.0" max="6.0" step="0.1" value="2.5">
+                                </div>
+                                <div>
+                                    <div class="flex justify-between mb-1">
+                                        <label class="text-xs text-slate-300">目標緯度 (Lat)</label>
+                                        <span id="lat-value" class="text-xs font-mono text-yellow-400">23.5°</span>
+                                    </div>
+                                    <input type="range" id="target-lat" min="-90" max="90" step="0.5" value="23.5">
+                                </div>
+                                <div>
+                                    <div class="flex justify-between mb-1">
+                                        <label class="text-xs text-slate-300">目標經度 (Lon)</label>
+                                        <span id="lon-value" class="text-xs font-mono text-yellow-400">121.0°</span>
+                                    </div>
+                                    <input type="range" id="target-lon" min="-180" max="180" step="0.5" value="121.0">
+                                </div>
+                            </div>
+                        </div>
+                    </label>
+
+                    <!-- 7. Conformal -->
+                    <label class="flex items-start space-x-2 cursor-pointer group">
+                        <input type="radio" name="projection" value="conformal" class="form-radio mt-1 text-emerald-400 h-4 w-4 bg-slate-700 border-slate-600">
+                        <div>
+                            <span class="text-sm font-medium text-emerald-400 group-hover:text-emerald-300 transition-colors">7. 保角映射 (Conformal / Laplace)</span>
+                            <p class="text-[10px] text-slate-500 mt-0.5">求解拉普拉斯方程，確保內部網格線完美正交 (90度)，消除 GPU 散度計算複雜度。</p>
+                        </div>
+                    </label>
+
+                </div>
+            </div>
+
+            <hr class="border-slate-600">
+
+            <!-- 顯示切換 -->
+            <div class="space-y-2">
+                <label class="flex items-center space-x-2 cursor-pointer">
+                    <input type="checkbox" id="show-faces" checked class="form-checkbox text-blue-500 rounded bg-slate-700 border-slate-600">
+                    <span class="text-sm text-slate-300">顯示分區顏色面</span>
+                </label>
+                <label class="flex items-center space-x-2 cursor-pointer">
+                    <input type="checkbox" id="show-grid" checked class="form-checkbox text-blue-500 rounded bg-slate-700 border-slate-600">
+                    <span class="text-sm text-slate-300">顯示網格線 (Wireframe)</span>
+                </label>
+                <label class="flex items-center space-x-2 cursor-pointer">
+                    <input type="checkbox" id="auto-rotate" checked class="form-checkbox text-blue-500 rounded bg-slate-700 border-slate-600">
+                    <span class="text-sm text-slate-300">自動旋轉 (Auto Rotate)</span>
+                </label>
+            </div>
+        </div>
+    </div>
+
+    <!-- 載入 Three.js 與 OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <script>
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x0f172a, 0.15);
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+        camera.position.set(3, 2.5, 3);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        container.appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.autoRotate = true;
+        controls.autoRotateSpeed = 1.0;
+
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+        scene.add(ambientLight);
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        dirLight.position.set(5, 5, 5);
+        scene.add(dirLight);
+        const dirLight2 = new THREE.DirectionalLight(0xffffff, 0.4);
+        dirLight2.position.set(-5, -5, -5);
+        scene.add(dirLight2);
+
+        const faceColors = [0xef4444, 0xf97316, 0x10b981, 0xeab308, 0x3b82f6, 0x8b5cf6];
+        let cubedSphereGroup = new THREE.Group();
+        scene.add(cubedSphereGroup);
+
+        /**
+         * 將 2D 網格座標 (u,v) 映射到 3D 球面上
+         */
+        function mapCubeToSphere(faceIdx, u, v, method, stretchFactor = 1.0, targetLat = 0, targetLon = 0, blendFactor = 0.7) {
+            let x0, y0, z0;
+
+            if (method === 'equiangular' || method === 'stretched') {
+                u = Math.tan(u * Math.PI / 4);
+                v = Math.tan(v * Math.PI / 4);
+            } else if (method === 'sine-equal-area') {
+                u = Math.asin(u) / (Math.PI / 2);
+                v = Math.asin(v) / (Math.PI / 2);
+            } else if (method === 'blended') {
+                // 混合調優網格：線性組合 Equiangular 與 Equidistant
+                const a = blendFactor;
+                u = a * Math.tan(u * Math.PI / 4) + (1 - a) * u;
+                v = a * Math.tan(v * Math.PI / 4) + (1 - a) * v;
+            }
+            // 移除原本在這裡錯誤的 2D elliptical 邏輯，method === 'equidistant' 與 'elliptical' 時，u, v 維持線性
+
+            switch (faceIdx) {
+                case 0: x0 =  1; y0 =  v; z0 = -u; break;
+                case 1: x0 = -1; y0 =  v; z0 =  u; break;
+                case 2: x0 =  u; y0 =  1; z0 = -v; break;
+                case 3: x0 =  u; y0 = -1; z0 =  v; break;
+                case 4: x0 =  u; y0 =  v; z0 =  1; break;
+                case 5: x0 = -u; y0 =  v; z0 = -1; break;
+            }
+
+            let x, y, z;
+
+            if (method === 'elliptical') {
+                // 修正：正確的 3D 橢圓代數映射 (Nowell Mapping)
+                // 將 3D 正方體表面的點，直接透過純代數映射到完美球面上，保證邊界 100% 縫合
+                x = x0 * Math.sqrt(1 - (y0 * y0) / 2 - (z0 * z0) / 2 + (y0 * y0 * z0 * z0) / 3);
+                y = y0 * Math.sqrt(1 - (z0 * z0) / 2 - (x0 * x0) / 2 + (z0 * z0 * x0 * x0) / 3);
+                z = z0 * Math.sqrt(1 - (x0 * x0) / 2 - (y0 * y0) / 2 + (x0 * x0 * y0 * y0) / 3);
+            } else {
+                // 其他投影的標準幾何歸一化 (Normalization)
+                const r = Math.sqrt(x0 * x0 + y0 * y0 + z0 * z0);
+                x = x0 / r;
+                y = y0 / r;
+                z = z0 / r;
+            }
+
+            // Stretched 變換邏輯
+            if (method === 'stretched') {
+                const c = stretchFactor;
+                const c2 = c * c;
+                const denom = (c2 + 1) + (c2 - 1) * z;
+                const newX = (2 * c * x) / denom;
+                const newY = (2 * c * y) / denom;
+                const newZ = ((c2 - 1) + (c2 + 1) * z) / denom;
+                
+                const lat = targetLat * Math.PI / 180;
+                const lon = targetLon * Math.PI / 180;
+
+                const theta = -lat;
+                const x1 = newX;
+                const y1 = newY * Math.cos(theta) - newZ * Math.sin(theta);
+                const z1 = newY * Math.sin(theta) + newZ * Math.cos(theta);
+
+                const x2 = x1 * Math.cos(lon) + z1 * Math.sin(lon);
+                const y2 = y1;
+                const z2 = -x1 * Math.sin(lon) + z1 * Math.cos(lon);
+
+                return new THREE.Vector3(x2, y2, z2);
+            }
+
+            return new THREE.Vector3(x, y, z);
+        }
+
+        // 重建整個幾何體
+        function generateCubedSphere(N, method, stretchFactor, targetLat, targetLon, blendFactor, showFaces, showGrid) {
+            while(cubedSphereGroup.children.length > 0) { 
+                const child = cubedSphereGroup.children[0];
+                if(child.geometry) child.geometry.dispose();
+                if(child.material) {
+                    if(Array.isArray(child.material)) child.material.forEach(m => m.dispose());
+                    else child.material.dispose();
+                }
+                cubedSphereGroup.remove(child); 
+            }
+
+            for (let face = 0; face < 6; face++) {
+                let grid = [];
+                for (let i = 0; i <= N; i++) {
+                    grid[i] = [];
+                    for (let j = 0; j <= N; j++) {
+                        const u = 2 * (i / N) - 1;
+                        const v = 2 * (j / N) - 1;
+                        const baseMethod = method === 'conformal' ? 'equiangular' : method;
+                        grid[i][j] = mapCubeToSphere(face, u, v, baseMethod, stretchFactor, targetLat, targetLon, blendFactor);
+                    }
+                }
+
+                // 保角鬆弛 (Laplace Relaxation)
+                if (method === 'conformal') {
+                    const iters = 150;
+                    let tempGrid = [];
+                    for (let i = 0; i <= N; i++) tempGrid[i] = [];
+                    
+                    for (let iter = 0; iter < iters; iter++) {
+                        for (let i = 1; i < N; i++) {
+                            for (let j = 1; j < N; j++) {
+                                let vX = grid[i-1][j].x + grid[i+1][j].x + grid[i][j-1].x + grid[i][j+1].x;
+                                let vY = grid[i-1][j].y + grid[i+1][j].y + grid[i][j-1].y + grid[i][j+1].y;
+                                let vZ = grid[i-1][j].z + grid[i+1][j].z + grid[i][j-1].z + grid[i][j+1].z;
+                                const len = Math.sqrt(vX*vX + vY*vY + vZ*vZ);
+                                tempGrid[i][j] = new THREE.Vector3(vX/len, vY/len, vZ/len);
+                            }
+                        }
+                        for (let i = 1; i < N; i++) {
+                            for (let j = 1; j < N; j++) {
+                                grid[i][j] = tempGrid[i][j];
+                            }
+                        }
+                    }
+                }
+
+                // 生成面 (Faces)
+                if (showFaces) {
+                    const surfaceGeometry = new THREE.BufferGeometry();
+                    const vertices = [];
+                    const indices = [];
+
+                    for (let i = 0; i <= N; i++) {
+                        for (let j = 0; j <= N; j++) {
+                            vertices.push(grid[i][j].x, grid[i][j].y, grid[i][j].z);
+                        }
+                    }
+
+                    for (let i = 0; i < N; i++) {
+                        for (let j = 0; j < N; j++) {
+                            const a = i * (N + 1) + j;
+                            const b = i * (N + 1) + j + 1;
+                            const c = (i + 1) * (N + 1) + j;
+                            const d = (i + 1) * (N + 1) + j + 1;
+                            indices.push(a, b, c);
+                            indices.push(c, b, d);
+                        }
+                    }
+
+                    surfaceGeometry.setIndex(indices);
+                    surfaceGeometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+                    surfaceGeometry.computeVertexNormals();
+
+                    const material = new THREE.MeshStandardMaterial({
+                        color: faceColors[face], roughness: 0.6, metalness: 0.1,
+                        polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1
+                    });
+                    cubedSphereGroup.add(new THREE.Mesh(surfaceGeometry, material));
+                }
+
+                // 生成網格線 (Wireframe)
+                if (showGrid) {
+                    const lineVertices = [];
+                    for (let j = 0; j <= N; j++) {
+                        for (let i = 0; i < N; i++) {
+                            lineVertices.push(grid[i][j].x, grid[i][j].y, grid[i][j].z, grid[i+1][j].x, grid[i+1][j].y, grid[i+1][j].z);
+                        }
+                    }
+                    for (let i = 0; i <= N; i++) {
+                        for (let j = 0; j < N; j++) {
+                            lineVertices.push(grid[i][j].x, grid[i][j].y, grid[i][j].z, grid[i][j+1].x, grid[i][j+1].y, grid[i][j+1].z);
+                        }
+                    }
+
+                    const lineGeometry = new THREE.BufferGeometry();
+                    lineGeometry.setAttribute('position', new THREE.Float32BufferAttribute(lineVertices, 3));
+                    
+                    const lineColor = showFaces ? 0xffffff : faceColors[face];
+                    const lineMaterial = new THREE.LineBasicMaterial({ 
+                        color: lineColor, transparent: true, opacity: showFaces ? 0.4 : 0.8 
+                    });
+                    
+                    const lines = new THREE.LineSegments(lineGeometry, lineMaterial);
+                    if(!showFaces) lines.scale.setScalar(1.001); 
+                    cubedSphereGroup.add(lines);
+                }
+            }
+        }
+
+        // === 3. UI 狀態管理 ===
+        const ui = {
+            resolution: document.getElementById('resolution'), resValue: document.getElementById('res-value'),
+            radios: document.getElementsByName('projection'),
+            stretchControl: document.getElementById('stretch-control'),
+            stretchFactor: document.getElementById('stretch-factor'), stretchValue: document.getElementById('stretch-value'),
+            targetLat: document.getElementById('target-lat'), latValue: document.getElementById('lat-value'),
+            targetLon: document.getElementById('target-lon'), lonValue: document.getElementById('lon-value'),
+            blendControl: document.getElementById('blend-control'),
+            blendFactor: document.getElementById('blend-factor'), blendValue: document.getElementById('blend-value'),
+            showFaces: document.getElementById('show-faces'), showGrid: document.getElementById('show-grid'), autoRotate: document.getElementById('auto-rotate')
+        };
+
+        function getUIState() {
+            let method = 'equiangular';
+            ui.radios.forEach(r => { if(r.checked) method = r.value; });
+            
+            // 顯示/隱藏特定面板
+            ui.stretchControl.classList.toggle('hidden', method !== 'stretched');
+            ui.blendControl.classList.toggle('hidden', method !== 'blended');
+
+            return {
+                N: parseInt(ui.resolution.value), method: method,
+                stretchFactor: parseFloat(ui.stretchFactor.value), targetLat: parseFloat(ui.targetLat.value), targetLon: parseFloat(ui.targetLon.value),
+                blendFactor: parseFloat(ui.blendFactor.value),
+                showFaces: ui.showFaces.checked, showGrid: ui.showGrid.checked
+            };
+        }
+
+        function updateScene() {
+            const s = getUIState();
+            ui.resValue.innerText = `${s.N} × ${s.N}`;
+            ui.stretchValue.innerText = s.stretchFactor.toFixed(1);
+            ui.latValue.innerText = s.targetLat.toFixed(1) + '°';
+            ui.lonValue.innerText = s.targetLon.toFixed(1) + '°';
+            ui.blendValue.innerText = s.blendFactor.toFixed(2);
+            
+            generateCubedSphere(s.N, s.method, s.stretchFactor, s.targetLat, s.targetLon, s.blendFactor, s.showFaces, s.showGrid);
+        }
+
+        // 綁定所有互動事件
+        [ui.resolution, ui.stretchFactor, ui.targetLat, ui.targetLon, ui.blendFactor].forEach(el => el.addEventListener('input', updateScene));
+        ui.radios.forEach(r => r.addEventListener('change', updateScene));
+        [ui.showFaces, ui.showGrid].forEach(el => el.addEventListener('change', updateScene));
+        ui.autoRotate.addEventListener('change', e => controls.autoRotate = e.target.checked);
+
+        updateScene();
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        function animate() { requestAnimationFrame(animate); controls.update(); renderer.render(scene, camera); }
+        window.onload = animate;
+    </script>
+</body>
+</html>
